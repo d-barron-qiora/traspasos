@@ -227,6 +227,11 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <div class="card" style="margin-bottom:var(--cds-gap-md)"><h2>Movimientos por asistencia</h2>
 <p>Es la carga de traspasos de un técnico en los días que trabajó: sus <b>movimientos</b> (salidas más entradas) divididos entre sus <b>asistencias</b>. Ejemplo: 120 movimientos en 200 asistencias son 0.6, es decir, 6 movimientos cada 10 días trabajados.</p>
 <p>Sirve para comparar a personas que trabajaron distinto número de días: quien lleva poco tiempo tiene pocos movimientos solo por tener pocas asistencias. Un valor alto no significa que algo esté mal; solo indica más carga de traspasos.</p></div>
+<div class="card" style="margin-bottom:var(--cds-gap-md)"><h2>Movimientos por 100 OT</h2>
+<p>Es cuántos traspasos hay por cada 100 órdenes. Se obtiene así:</p>
+<p><b>1. Movimientos:</b> salidas más entradas de los técnicos con los filtros actuales (solo los traspasos que se pudieron ligar a un técnico).<br><b>2. Órdenes (OT):</b> órdenes únicas de esos mismos técnicos en Cierre FC.<br><b>3. Movimientos por 100 OT = movimientos entre órdenes, por 100.</b></p>
+<p>Ejemplo con todo el periodo y sin filtros (enero a noviembre de 2026): 35,088 movimientos entre 217,244 órdenes son 0.1615; multiplicado por 100 da <b>16.2</b>, es decir, unos 16 movimientos por cada 100 órdenes.</p>
+<p class="muted">Se diferencia de "movimientos por asistencia" en que compara contra el volumen de trabajo (órdenes) y no contra los días trabajados. Cambia con los filtros de centro, distrito, tipo de cuadrilla, mes, clasificación y persona.</p></div>
 <h2 style="margin:var(--cds-gap-md) 0 8px">Otros términos</h2>
 <div class="grid2">
 <div class="card"><h3>Movimiento, salida y entrada</h3><p>Un traspaso mueve material de un almacén a otro. Para el técnico dueño del almacén de origen es una <b>salida</b> (tenía el material y lo entrega); para el dueño del almacén de destino es una <b>entrada</b> (lo recibe). Un movimiento es cualquiera de las dos.</p></div>
