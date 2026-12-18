@@ -245,9 +245,8 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 
 <section id="hallazgos" data-pane hidden>
 <div class="hall" data-draw="lista_hall" data-source="hallazgos"></div>
-<div class="grid2" style="margin-top:var(--cds-gap-md)">
+<div style="margin-top:var(--cds-gap-md)">
 <div class="card"><h2>Órdenes el mismo día del movimiento</h2><p class="muted">Porcentaje de movimientos en que el técnico tuvo órdenes ese día, contra lo esperado por azar (días con órdenes entre su primera y última orden).</p><div data-draw="tbl_cruce" data-source="cruce_fechas"></div></div>
-<div class="card"><h2>Correlaciones de Spearman entre pares</h2><p class="muted">Pares = mismo tipo de cuadrilla y distrito en el mes. 2,224 técnico-mes con 5 asistencias o más.</p><div data-draw="tbl_cor" data-source="correlaciones"></div></div>
 </div>
 <details><summary>Definiciones y método</summary>
 <p>Productividad = órdenes únicas (OT) entre asistencias; una asistencia es una fecha de término con al menos una OT por usuario instalador. Solo cuentan usuarios con prefijo MEGE, MEGR, MEGM o MEGD. La meta de productividad es 3.5 órdenes por asistencia: menos no cumple, igual cumple, más supera la meta.</p>
