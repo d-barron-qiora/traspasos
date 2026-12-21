@@ -547,7 +547,7 @@ dash.draw('ch_alm', (el) => {
   const g = svg.selectAll('g').data(data).join('g').attr('transform', (r, i) => 'translate(0,' + (6 + i * rowH) + ')');
   g.append('text').attr('class', 'lbl').attr('x', lim - 6).attr('y', 14).attr('text-anchor', 'end').text((r, i) => { const s = names[i]; return s.length > 34 && W < 520 ? s.slice(0, 33) + '…' : s; });
   g.append('rect').attr('x', lim).attr('y', 2).attr('height', 16).attr('width', r => Math.max(1, x(r.salidas) - lim)).style('fill', r => r.clasif === 'Baja' ? cc(1) : cc(0))
-    .on('mousemove', (ev, r) => tip.show(ev, [r.clave, 'Clasificación: ' + r.clasif, 'Salidas: ' + fm(r.salidas), 'Entradas: ' + fm(r.entradas), 'Destinos distintos: ' + r.destinos, 'Último movimiento: ' + r.ultimo])).on('mouseleave', () => tip.hide());
+    .on('mousemove', (ev, r) => tip.show(ev, [r.clave, 'Clasificación: ' + r.clasif, 'Distrito: ' + (r.distrito || 'Sin distrito'), 'Salidas: ' + fm(r.salidas), 'Entradas: ' + fm(r.entradas), 'Destinos distintos: ' + r.destinos, 'Último movimiento: ' + r.ultimo])).on('mouseleave', () => tip.hide());
   g.append('text').attr('class', 'lbl').attr('x', r => x(r.salidas) + 4).attr('y', 14).text(r => fm(r.salidas));
 });
 
@@ -844,13 +844,14 @@ dash.calc('rel_pares', {title:'Pares con más traspasos', description:'Origen y 
   const rows = aggBy(rf.filter(r => r.o && r.d && r.o !== r.d && (!sel || r.o === sel || r.d === sel)), r => r.o + '|' + r.d);
   return rows.map(a => { const [o, d] = a.k.split('|'); return {k:a.k, o:o, d:d, origen:(P.get(o) || {}).nombre || o, destino:(P.get(d) || {}).nombre || d, clasif_d:(P.get(d) || {}).clasif, n:a.n, pct:tot.get(o) ? a.n / tot.get(o) : null, nec:a.nec, rel:a.rel, q:Math.round(a.q)}; }).sort((x, y) => y.n - x.n).slice(0, 40);
 }});
-function relSide(rf, pe, side) {
-  const p = norm(dash.params()); const sel = p.persona; if (!sel) return [];
+function relSide(rf, pe, side, tm) {
+  const p = norm(dash.params()); const sel = p.persona; if (!sel) return []; const DS = new Map();
+  for (const r of tm) { if (r.distrito === 'Sin dato') continue; const c = DS.get(r.pid); if (!c || r.mes > c.mes) DS.set(r.pid, {mes:r.mes, d:r.distrito}); }
   const P = new Map(pe.map(r => [r.pid, r])); const mine = rf.filter(r => r[side] === sel); const other = side === 'o' ? 'd' : 'o'; const tot = d3.sum(mine, r => r.n);
-  return aggBy(mine, r => r[other] || '').map(a => { const pr = P.get(a.k) || {}; return {pid:a.k, nombre:a.k ? (pr.nombre || a.k) : SINL, clasif:a.k ? pr.clasif : null, centro:pr.centro, n:a.n, pct:tot ? a.n / tot : 0, nec:a.nec, rel:a.rel, q:Math.round(a.q)}; }).sort((x, y) => y.n - x.n);
+  return aggBy(mine, r => r[other] || '').map(a => { const pr = P.get(a.k) || {}; return {pid:a.k, nombre:a.k ? (pr.nombre || a.k) : SINL, clasif:a.k ? pr.clasif : null, centro:pr.centro, distrito:a.k ? (DS.has(a.k) ? DS.get(a.k).d : 'Sin distrito') : null, alm:a.k ? ((pr.alm || '').split(' ').filter(Boolean).join(', ') || 'Sin almacén') : null, n:a.n, pct:tot ? a.n / tot : 0, nec:a.nec, rel:a.rel, q:Math.round(a.q)}; }).sort((x, y) => y.n - x.n);
 }
-dash.calc('rel_sal', {title:'A quién le entrega la persona elegida', description:'Destinatarios de las salidas de la persona elegida.', inputs:['rel_f', 'personas'], fn:(rf, pe) => relSide(rf, pe, 'o')});
-dash.calc('rel_ent', {title:'De quién recibe la persona elegida', description:'Orígenes de las entradas de la persona elegida.', inputs:['rel_f', 'personas'], fn:(rf, pe) => relSide(rf, pe, 'd')});
+dash.calc('rel_sal', {title:'A quién le entrega la persona elegida', description:'Destinatarios de las salidas de la persona elegida.', inputs:['rel_f', 'personas', 'tecnicos_mes'], fn:(rf, pe, tm) => relSide(rf, pe, 'o', tm)});
+dash.calc('rel_ent', {title:'De quién recibe la persona elegida', description:'Orígenes de las entradas de la persona elegida.', inputs:['rel_f', 'personas', 'tecnicos_mes'], fn:(rf, pe, tm) => relSide(rf, pe, 'd', tm)});
 function relMode() { const k = okRows('rel_kpi'); return k && k.length ? k[0] : null; }
 dash.draw('rel_vis', (el) => { const d = document.getElementById('rel_detalle'); if (d) d.hidden = !norm(dash.params()).persona; });
 dash.draw('rk_l1', (el) => { const k = relMode(); el.textContent = k && k.sel ? 'Salidas de la persona elegida' : 'Salidas de personas ligadas'; });
@@ -881,7 +882,7 @@ function hbars(el, data, o) {
     g.append('text').attr('class', 'lbl').attr('x', x(o.val(r)) + 5).attr('y', y0 + 16).style('font-size', '11px').text(fm(o.val(r)) + ' · ' + pc(r.pct));
     g.on('mousemove', ev => tip.show(ev, o.tip(r))).on('mouseleave', () => tip.hide()); });
 }
-function relChart(id, src) { dash.draw(id, (el) => { const d = okRows(src); if (!d) { ph(el, src); return; } hbars(el, d.slice(0, 12), {aria:'Traspasos por persona', label:r => r.nombre, val:r => r.n, color:r => r.pid ? cc(0) : '#9AA09A', tip:r => [r.nombre, fm(r.n) + ' traspasos (' + pc(r.pct) + ')', 'Necesidad: ' + fm(r.nec) + ' · Relleno: ' + fm(r.rel), r.clasif ? 'Clasificación: ' + r.clasif : '']}); }); }
+function relChart(id, src) { dash.draw(id, (el) => { const d = okRows(src); if (!d) { ph(el, src); return; } hbars(el, d.slice(0, 12), {aria:'Traspasos por persona', label:r => r.nombre, val:r => r.n, color:r => r.pid ? cc(0) : '#9AA09A', tip:r => [r.nombre, fm(r.n) + ' traspasos (' + pc(r.pct) + ')', 'Necesidad: ' + fm(r.nec) + ' · Relleno: ' + fm(r.rel), r.clasif ? 'Clasificación: ' + r.clasif : '', r.distrito ? 'Distrito: ' + r.distrito : '', r.alm ? 'Almacén: ' + r.alm : ''].filter(Boolean)}); }); }
 relChart('ch_rel_sal', 'rel_sal'); relChart('ch_rel_ent', 'rel_ent');
 function relTbl(id, src) { dash.draw(id, (el) => { const rows = okRows(src); if (!rows) { ph(el, src); return; }
   mkTable(el, src, 'pid', rows.map(r => Object.assign({}, r, {nombre:r.nombre})), [{f:'nombre', h:'Persona'}, {f:'clasif', h:'Clasif.'}, {f:'n', h:'Traspasos', n:1, fmt:fm}, {f:'pct', h:'%', n:1, fmt:pc}, {f:'nec', h:'Urgentes', n:1, fmt:fm}, {f:'rel', h:'Relleno', n:1, fmt:fm}], null); }); }
