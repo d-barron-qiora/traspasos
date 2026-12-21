@@ -131,7 +131,7 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 
 <section id="general" data-pane>
 <div class="kpis">
-<div class="card kpi"><span class="kl">Traspasos registrados</span><b data-draw="k_tras" data-source="kpis" data-field="traspasos" data-row="0">—</b><span class="kn">todos los de la base, por centro, distrito y mes</span></div>
+<div class="card kpi"><span class="kl">Traspasos registrados</span><b data-draw="k_tras" data-source="kpis" data-field="traspasos" data-row="0">—</b><span class="kn">de la base, por centro, distrito y mes; con persona, los que saca o recibe</span></div>
 <div class="card kpi"><span class="kl">Movimientos de técnicos</span><b data-draw="k_mov" data-source="kpis" data-field="mov" data-row="0">—</b><span class="kn">salidas + entradas con vínculo</span></div>
 <div class="card kpi"><span class="kl">Órdenes (OT únicas)</span><b data-draw="k_ot" data-source="kpis" data-field="ot" data-row="0">—</b><span class="kn">en Cierre FC</span></div>
 <div class="card kpi"><span class="kl">Productividad</span><b data-draw="k_prod" data-source="kpis" data-field="prod" data-row="0">—</b><span class="kn">OT únicas por asistencia</span></div>
@@ -144,7 +144,7 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <div class="card kpi"><span class="kl">Contratistas</span><b data-draw="c_con" data-source="clasif_kpi" data-field="contratistas" data-row="0">—</b><span class="kn">catálogo más base de contratistas</span></div>
 </div>
 <div class="grid2">
-<div class="card"><h2 id="t_tras">Traspasos por mes</h2><p class="muted">Necesidad (urgentes, del mismo día) y relleno. Sigue el filtro de centro.</p><div class="chart" data-draw="ch_tras" data-source="serie"></div></div>
+<div class="card"><h2 id="t_tras">Traspasos por mes</h2><p class="muted">Necesidad (urgentes, del mismo día) y relleno. Sigue los filtros de centro, distrito, mes y persona; con una persona elegida cuenta los traspasos en que saca o recibe material, por mes de salida.</p><div class="chart" data-draw="ch_tras" data-source="serie"></div></div>
 <div class="card"><h2 id="t_cumpl">Cumplimiento de la meta de productividad (3.5) por centro</h2><p class="muted">Porcentaje de técnicos por resultado. Haz clic en una barra para filtrar el centro.</p><div class="chart" data-draw="ch_cumpl" data-source="cumpl_centro"></div></div>
 </div>
 <div class="card"><h2 id="t_mat">Traspasos por tipo de material</h2><p class="muted">Los materiales se agrupan en familias según su descripción. Se cuentan traspasos y no piezas, porque unos materiales van en piezas y otros en metros. Sigue los filtros de centro, distrito y mes.</p><div class="chart" data-draw="ch_mat" data-source="mat_fam"></div></div>
@@ -313,17 +313,25 @@ dash.calc('por_tecnico', {title:'Resultado por técnico', description:'Suma de l
     return {pid:a.pid, nombre:a.nombre, centro:a.centro, ant:a.ant, distrito:a.distrito, categoria:a.categoria, ot:a.ot, asist:a.asist, sal:a.sal, ent:a.ent, mov:a.sal + a.ent, prod:pr, mov_asist:Math.round((a.sal + a.ent) / a.asist * 100) / 100, resultado:prod < 3.5 ? 'No cumple' : (prod === 3.5 ? 'Cumple' : 'Supera la meta de 3.5')}; });
 }});
 
-dash.calc('kpis', {title:'Indicadores con los filtros actuales', description:'Productividad = OT únicas / asistencias; traspasos de la base por centro y mes.', inputs:['tecnicos_mes', 'traspasos_mes'], fn:(tm, tr) => {
+dash.calc('kpis', {title:'Indicadores con los filtros actuales', description:'Productividad = OT únicas / asistencias; traspasos de la base por centro y mes.', inputs:['tecnicos_mes', 'traspasos_mes', 'relaciones'], fn:(tm, tr, rel) => {
   const p = norm(dash.params()); const per = new Map(); let sal = 0, ent = 0;
   for (const r of tm) { if (!pass(r, p)) continue; sal += r.sal; ent += r.ent; let a = per.get(r.pid); if (!a) { a = {ot:0, asist:0}; per.set(r.pid, a); } a.ot += r.ot; a.asist += r.asist; }
   let ot = 0, asist = 0, tec = 0, ok = 0;
   for (const a of per.values()) { if (a.asist > 0) { tec++; ot += a.ot; asist += a.asist; if (a.ot / a.asist >= 3.5) ok++; } }
-  let tras = 0; for (const r of tr) { if ((!p.centro || r.centro === p.centro) && (!p.mes || r.mes === p.mes) && dpass(r, p)) tras += r.traspasos; }
+  let tras = 0;
+  if (p.persona) { for (const r of rel) { if ((r.o === p.persona || r.d === p.persona) && (!p.centro || r.c === p.centro) && (!p.mes || r.m === p.mes) && dpass(r, p)) tras += r.n; } }
+  else { for (const r of tr) { if ((!p.centro || r.centro === p.centro) && (!p.mes || r.mes === p.mes) && dpass(r, p)) tras += r.traspasos; } }
   return [{tecnicos:tec, ot:ot, asist:asist, prod:asist ? Math.round(ot / asist * 100) / 100 : null, pct_cumple:tec ? ok / tec : null, mov:sal + ent, mov100:ot ? Math.round((sal + ent) / ot * 1000) / 10 : null, traspasos:tras}];
 }});
 
-dash.calc('serie', {title:'Traspasos por mes', description:'Traspasos en análisis por mes de salida y tipo, según el centro elegido.', inputs:['traspasos_mes'], fn:(tr) => {
+dash.calc('serie', {title:'Traspasos por mes', description:'Traspasos en análisis por mes de salida y tipo, según el centro elegido.', inputs:['traspasos_mes', 'relaciones'], fn:(tr, rel) => {
   const p = norm(dash.params()); const m = new Map();
+  if (p.persona) {
+    for (const r of rel) { if (r.o !== p.persona && r.d !== p.persona) continue; if (p.centro && r.c !== p.centro) continue; if (!dpass(r, p)) continue;
+      let a = m.get(r.m); if (!a) { a = {mes:r.m, necesidad:0, relleno:0, total:0, piezas:0, sale:0, recibe:0}; m.set(r.m, a); }
+      if (r.t === 'NECESIDAD') a.necesidad += r.n; else a.relleno += r.n; a.total += r.n; a.piezas += r.q; if (r.o === p.persona) a.sale += r.n; if (r.d === p.persona) a.recibe += r.n; }
+    return [...m.values()].sort((a, b) => a.mes < b.mes ? -1 : 1);
+  }
   for (const r of tr) { if (p.centro && r.centro !== p.centro) continue; if (!dpass(r, p)) continue; let a = m.get(r.mes); if (!a) { a = {mes:r.mes, necesidad:0, relleno:0, total:0}; m.set(r.mes, a); }
     if (r.tipo === 'NECESIDAD') a.necesidad += r.traspasos; else a.relleno += r.traspasos; a.total += r.traspasos; }
   return [...m.values()].sort((a, b) => a.mes < b.mes ? -1 : 1);
@@ -465,6 +473,7 @@ dash.draw('r_rho2', (el) => { const r = okRows('correlaciones'); const x = r && 
 /* ---------- gráficas ---------- */
 dash.draw('ch_tras', (el) => {
   const data = okRows('serie'); if (!data) { ph(el, 'serie'); return; } el.replaceChildren();
+  if (!data.length) { el.textContent = 'Sin traspasos con los filtros actuales.'; return; }
   const p = norm(dash.params()); const W = el.clientWidth || 520, H = 250, m = {t:18, r:8, b:26, l:46};
   legend(el, [{c:cc(0), t:'Necesidad'}, {c:cc(1), t:'Relleno'}]);
   const svg = d3.select(el).append('svg').attr('width', W).attr('height', H).attr('role', 'img').attr('aria-label', 'Traspasos por mes, urgentes y de relleno');
@@ -478,7 +487,7 @@ dash.draw('ch_tras', (el) => {
   g.append('rect').attr('x', r => x(r.mes)).attr('width', x.bandwidth()).attr('y', r => y(r.necesidad)).attr('height', r => y(0) - y(r.necesidad)).style('fill', cc(0));
   g.append('rect').attr('x', r => x(r.mes)).attr('width', x.bandwidth()).attr('y', r => y(r.total)).attr('height', r => y(r.necesidad) - y(r.total)).style('fill', cc(1));
   g.append('text').attr('class', 'lbl').attr('text-anchor', 'middle').attr('x', r => x(r.mes) + x.bandwidth() / 2).attr('y', r => y(r.total) - 4).style('font-size', '10px').text(r => fm(r.total));
-  g.on('mousemove', (ev, r) => tip.show(ev, [(MM[r.mes] || r.mes) + ' 2026', 'Necesidad: ' + fm(r.necesidad), 'Relleno: ' + fm(r.relleno), 'Total: ' + fm(r.total)])).on('mouseleave', () => tip.hide());
+  g.on('mousemove', (ev, r) => tip.show(ev, [(MM[r.mes] || r.mes) + ' 2026', 'Necesidad: ' + fm(r.necesidad), 'Relleno: ' + fm(r.relleno), 'Total: ' + fm(r.total)].concat(r.piezas !== undefined ? ['Piezas movidas: ' + fm(r.piezas), 'Salidas: ' + fm(r.sale) + ' · Entradas: ' + fm(r.recibe)] : []))).on('mouseleave', () => tip.hide());
 });
 
 dash.draw('ch_cumpl', (el) => {
