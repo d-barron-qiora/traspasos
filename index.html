@@ -176,7 +176,7 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 </section>
 
 <section id="relaciones" data-pane hidden>
-<p class="note">Aquí se ve quién le entrega material a quién. Cada traspaso tiene un técnico de origen (salida) y uno de destino (entrada), ligados por su almacén. Si eliges una persona en el filtro Persona, se ve a quién le entrega y de quién recibe. Sigue los filtros de centro, distrito, mes y casos especiales. Solo cuentan los traspasos en que al menos un extremo tiene persona ligada.</p>
+<p class="note">Aquí se ve quién le entrega material a quién. Cada traspaso tiene un técnico de origen (salida) y uno de destino (entrada), ligados por su almacén. Primero está el desglose de todos los técnicos y, al elegir una persona (clic en su fila o filtro Persona), su información: a quién le entrega y de quién recibe. Sigue los filtros de centro, distrito, mes y casos especiales. Solo cuentan los traspasos en que al menos un extremo tiene persona ligada.</p>
 <div class="kpis">
 <div class="card kpi"><span class="kl" data-draw="rk_l1" data-source="rel_kpi">Salidas de personas ligadas</span><b data-draw="rk_1" data-source="rel_kpi" data-field="sal" data-row="0">—</b><span class="kn" data-draw="rk_1n" data-source="rel_kpi">—</span></div>
 <div class="card kpi"><span class="kl">Recibidas por otra persona ligada</span><b data-draw="rk_2" data-source="rel_kpi" data-field="pct" data-row="0">—</b><span class="kn" data-draw="rk_2n" data-source="rel_kpi">—</span></div>
@@ -184,14 +184,15 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <div class="card kpi"><span class="kl" data-draw="rk_l4" data-source="rel_kpi">Destinatarios distintos por persona</span><b data-draw="rk_4" data-source="rel_kpi" data-field="dest" data-row="0">—</b><span class="kn" data-draw="rk_4n" data-source="rel_kpi">—</span></div>
 </div>
 <div class="card"><p data-draw="rel_frase" data-source="rel_kpi" style="margin:0">—</p></div>
+<div class="card" style="margin-top:var(--cds-gap-md)" id="rel_tabla"><h2>Desglose por técnico</h2><p class="muted">Una fila por persona: lo que entrega (salidas, a cuántas personas y a quién principalmente) y lo que recibe (entradas y de cuántas personas). Haz clic en un encabezado para ordenar y en una fila para ver su información abajo.</p><div data-draw="tbl_rel_origen" data-source="rel_origen"></div></div>
 <div data-draw="rel_general" data-source="rel_kpi">
 <div class="grid2" style="margin-top:var(--cds-gap-md)">
 <div class="card"><h2>Qué tan repartidas están las salidas</h2><p class="muted">Cada persona se coloca según el porcentaje de sus salidas que va a su destinatario principal. Un porcentaje alto indica que entrega casi todo a una sola persona; uno bajo, que reparte entre varias.</p><div class="chart" data-draw="ch_rel_conc" data-source="rel_origen"></div></div>
 <div class="card"><h2>Pares con más traspasos</h2><p class="muted">Origen y destino con persona ligada en los dos extremos. Haz clic en una fila para ver a esa persona de origen.</p><div data-draw="tbl_rel_pares" data-source="rel_pares"></div></div>
 </div>
-<div class="card" style="margin-top:var(--cds-gap-md)"><h2>Por persona de origen</h2><p class="muted">Salidas de cada persona, cuántas llegan a otra persona ligada, a cuántas personas distintas y quién es su destinatario principal. Haz clic en una fila para ver el detalle.</p><div data-draw="tbl_rel_origen" data-source="rel_origen"></div></div>
 </div>
-<div data-draw="rel_detalle_box" data-source="rel_kpi">
+<div data-draw="rel_detalle_box" data-source="rel_kpi" id="rel_detalle">
+<h2 style="margin:var(--cds-gap-md) 0 0" data-draw="rel_tit" data-source="rel_kpi">Información por técnico</h2>
 <div class="grid2" style="margin-top:var(--cds-gap-md)">
 <div class="card"><h2>A quién le entrega</h2><p class="muted">Destinatarios de las salidas de la persona elegida.</p><div class="chart" data-draw="ch_rel_sal" data-source="rel_sal"></div><div data-draw="tbl_rel_sal" data-source="rel_sal"></div></div>
 <div class="card"><h2>De quién recibe</h2><p class="muted">Origen de las entradas de la persona elegida.</p><div class="chart" data-draw="ch_rel_ent" data-source="rel_ent"></div><div data-draw="tbl_rel_ent" data-source="rel_ent"></div></div>
@@ -816,12 +817,14 @@ dash.calc('rel_kpi', {title:'Indicadores de la relación entre personas', descri
   const top = sel ? aggBy(sal, r => r.d || '').sort((a, b) => b.n - a.n) : [];
   return [{sel:sel, nombre:nombre, sal:n, tec:nt, pct:n ? nt / n : null, sin:sin, mismo:mismo, dest:sel ? dd.has(sel) ? dd.get(sel).size : 0 : (per.length ? d3.mean(per) : null), personas:dd.size, ent:ent, ent_tec:entTec, top:top.slice(0, 4).map(a => ({k:a.k, n:a.n}))}];
 }});
-dash.calc('rel_origen', {title:'Salidas por persona de origen', description:'Por persona: salidas, las recibidas por otra persona ligada, destinatarios distintos y destinatario principal.', inputs:['rel_f', 'personas'], fn:(rf, pe) => {
+dash.calc('rel_origen', {title:'Desglose por persona', description:'Por persona: salidas, las recibidas por otra persona ligada, destinatarios distintos y principal, y entradas con sus orígenes distintos.', inputs:['rel_f', 'personas'], fn:(rf, pe) => {
   const P = new Map(pe.map(r => [r.pid, r])); const m = new Map();
-  for (const r of rf) { if (!r.o) continue; let a = m.get(r.o); if (!a) { a = {pid:r.o, sal:0, tec:0, sin:0, dest:new Map()}; m.set(r.o, a); }
-    a.sal += r.n; if (r.d && r.d !== r.o) { a.tec += r.n; a.dest.set(r.d, (a.dest.get(r.d) || 0) + r.n); } else if (!r.d) a.sin += r.n; }
+  const get = (k) => { let a = m.get(k); if (!a) { a = {pid:k, sal:0, tec:0, sin:0, dest:new Map(), ent:0, ent_tec:0, orig:new Set()}; m.set(k, a); } return a; };
+  for (const r of rf) {
+    if (r.o) { const a = get(r.o); a.sal += r.n; if (r.d && r.d !== r.o) { a.tec += r.n; a.dest.set(r.d, (a.dest.get(r.d) || 0) + r.n); } else if (!r.d) a.sin += r.n; }
+    if (r.d) { const a = get(r.d); a.ent += r.n; if (r.o && r.o !== r.d) { a.ent_tec += r.n; a.orig.add(r.o); } } }
   return [...m.values()].map(a => { const pr = P.get(a.pid) || {}; let best = null, bn = 0; for (const [k, v] of a.dest) { if (v > bn) { bn = v; best = k; } }
-    return {pid:a.pid, nombre:pr.nombre || a.pid, centro:pr.centro, clasif:pr.clasif, sal:a.sal, tec:a.tec, pct_tec:a.sal ? a.tec / a.sal : null, sin:a.sin, dest:a.dest.size, principal:best ? ((P.get(best) || {}).nombre || best) : null, pct_princ:a.tec ? bn / a.tec : null}; });
+    return {pid:a.pid, nombre:pr.nombre || a.pid, centro:pr.centro, clasif:pr.clasif, sal:a.sal, tec:a.tec, pct_tec:a.sal ? a.tec / a.sal : null, sin:a.sin, dest:a.dest.size, principal:best ? ((P.get(best) || {}).nombre || best) : null, pct_princ:a.tec ? bn / a.tec : null, ent:a.ent, ent_tec:a.ent_tec, orig:a.orig.size}; });
 }});
 dash.calc('rel_pares', {title:'Pares con más traspasos', description:'Origen y destino con persona ligada, ordenados por traspasos.', inputs:['rel_f', 'personas'], fn:(rf, pe) => {
   const P = new Map(pe.map(r => [r.pid, r])); const tot = new Map();
@@ -851,7 +854,7 @@ dash.draw('rk_4', (el) => { const k = relMode(); el.classList.remove('dash-skele
 dash.draw('rk_4n', (el) => { const k = relMode(); el.textContent = k ? (k.sel ? fm(k.ent) + ' entradas, ' + fm(k.ent_tec) + ' de otra persona ligada' : 'entre las que entregan a otra persona') : '—'; });
 dash.draw('rel_frase', (el) => {
   const k = relMode(); const P = relNames(); if (!k) { el.textContent = '—'; return; }
-  if (!k.sel) { el.textContent = k.sal ? 'Con los filtros actuales, ' + pc(k.pct || 0) + ' de las salidas de personas ligadas llegan a otra persona ligada. Elige una persona en el filtro para ver cómo reparte su material.' : 'Sin traspasos con estos filtros.'; return; }
+  if (!k.sel) { el.textContent = k.sal ? 'Con los filtros actuales, ' + pc(k.pct || 0) + ' de las salidas de personas ligadas llegan a otra persona ligada. Haz clic en una persona de la tabla o elígela en el filtro Persona para ver su información.' : 'Sin traspasos con estos filtros.'; return; }
   if (!k.sal) { el.textContent = k.nombre + ' no tiene salidas con estos filtros.'; return; }
   const parts = k.top.map(a => fm(a.n) + (a.n === 1 ? ' a ' : ' a ') + (a.k ? ((P.get(a.k) || {}).nombre || a.k) : 'personas sin ligar'));
   el.textContent = k.nombre + ' tiene ' + fm(k.sal) + (k.sal === 1 ? ' salida: ' : ' salidas: ') + parts.join(', ') + (k.top.length < k.dest + (k.sin ? 1 : 0) ? ' y otras.' : '.');
@@ -889,7 +892,8 @@ dash.draw('ch_rel_conc', (el) => {
 });
 dash.draw('tbl_rel_origen', (el) => { const rows = okRows('rel_origen'); if (!rows) { ph(el, 'rel_origen'); return; }
   ST.relo = ST.relo || {k:'sal', d:-1};
-  mkTable(el, 'rel_origen', 'pid', rows, [{f:'nombre', h:'Persona de origen'}, {f:'clasif', h:'Clasificación'}, {f:'centro', h:'Centro'}, {f:'sal', h:'Salidas', n:1, fmt:fm}, {f:'tec', h:'A otra persona ligada', n:1, fmt:fm}, {f:'pct_tec', h:'% a otra persona', n:1, fmt:pc}, {f:'sin', h:'Sin persona ligada', n:1, fmt:fm}, {f:'dest', h:'Destinatarios distintos', n:1, fmt:fm}, {f:'principal', h:'Destinatario principal'}, {f:'pct_princ', h:'% al principal', n:1, fmt:pc}], 'relo', r => dash.setParams({persona:r.pid})); });
+  mkTable(el, 'rel_origen', 'pid', rows, [{f:'nombre', h:'Persona'}, {f:'clasif', h:'Clasificación'}, {f:'centro', h:'Centro'}, {f:'sal', h:'Salidas', n:1, fmt:fm}, {f:'tec', h:'A otra persona ligada', n:1, fmt:fm}, {f:'pct_tec', h:'% a otra persona', n:1, fmt:pc}, {f:'dest', h:'Destinatarios distintos', n:1, fmt:fm}, {f:'principal', h:'Destinatario principal'}, {f:'pct_princ', h:'% al principal', n:1, fmt:pc}, {f:'ent', h:'Entradas', n:1, fmt:fm}, {f:'ent_tec', h:'De otra persona ligada', n:1, fmt:fm}, {f:'orig', h:'Orígenes distintos', n:1, fmt:fm}], 'relo', r => { dash.setParams({persona:r.pid}); setTimeout(() => { const e = document.getElementById('rel_detalle'); if (e && !e.hidden) e.scrollIntoView({behavior:'smooth', block:'start'}); }, 400); }); });
+dash.draw('rel_tit', (el) => { const k = relMode(); el.textContent = k && k.sel ? 'Información de ' + k.nombre : 'Información por técnico'; });
 dash.draw('tbl_rel_pares', (el) => { const rows = okRows('rel_pares'); if (!rows) { ph(el, 'rel_pares'); return; }
   mkTable(el, 'rel_pares', 'k', rows, [{f:'origen', h:'Origen'}, {f:'destino', h:'Destino'}, {f:'n', h:'Traspasos', n:1, fmt:fm}, {f:'pct', h:'% de sus salidas', n:1, fmt:pc}], null, r => dash.setParams({persona:r.o})); });
 
