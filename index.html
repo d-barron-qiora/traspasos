@@ -178,22 +178,23 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <section id="relaciones" data-pane hidden>
 <p class="note">Aquí se ve quién le entrega material a quién. Cada traspaso tiene un técnico de origen (salida) y uno de destino (entrada), ligados por su almacén. Primero está el desglose de todos los técnicos y, al elegir una persona (clic en su fila o filtro Persona), su información: a quién le entrega y de quién recibe. Sigue los filtros de centro, distrito, mes y casos especiales. Solo cuentan los traspasos en que al menos un extremo tiene persona ligada.</p>
 <div class="kpis">
-<div class="card kpi"><span class="kl" data-draw="rk_l1" data-source="rel_kpi">Salidas de personas ligadas</span><b data-draw="rk_1" data-source="rel_kpi" data-field="sal" data-row="0">—</b><span class="kn" data-draw="rk_1n" data-source="rel_kpi">—</span></div>
+<div class="card kpi"><span class="kl" data-draw="rk_l1" data-source="rel_kpi">—</span><b data-draw="rk_1" data-source="rel_kpi" data-field="sal" data-row="0">—</b><span class="kn" data-draw="rk_1n" data-source="rel_kpi">—</span></div>
 <div class="card kpi"><span class="kl">Recibidas por otra persona ligada</span><b data-draw="rk_2" data-source="rel_kpi" data-field="pct" data-row="0">—</b><span class="kn" data-draw="rk_2n" data-source="rel_kpi">—</span></div>
 <div class="card kpi"><span class="kl">Destino sin persona ligada</span><b data-draw="rk_3" data-source="rel_kpi" data-field="sin" data-row="0">—</b><span class="kn" data-draw="rk_3n" data-source="rel_kpi">—</span></div>
-<div class="card kpi"><span class="kl" data-draw="rk_l4" data-source="rel_kpi">Destinatarios distintos por persona</span><b data-draw="rk_4" data-source="rel_kpi" data-field="dest" data-row="0">—</b><span class="kn" data-draw="rk_4n" data-source="rel_kpi">—</span></div>
+<div class="card kpi"><span class="kl" data-draw="rk_l4" data-source="rel_kpi">—</span><b data-draw="rk_4" data-source="rel_kpi" data-field="dest" data-row="0">—</b><span class="kn" data-draw="rk_4n" data-source="rel_kpi">—</span></div>
 </div>
 <div class="card"><p data-draw="rel_frase" data-source="rel_kpi" style="margin:0">—</p></div>
 <div class="card" style="margin-top:var(--cds-gap-md)" id="rel_tabla"><h2>Desglose por técnico</h2><p class="muted">Una fila por persona: lo que entrega (salidas, a cuántas personas y a quién principalmente) y lo que recibe (entradas y de cuántas personas). Haz clic en un encabezado para ordenar y en una fila para ver su información abajo.</p><div data-draw="tbl_rel_origen" data-source="rel_origen"></div></div>
-<div data-draw="rel_detalle_box" data-source="rel_kpi" id="rel_detalle">
-<h2 style="margin:var(--cds-gap-md) 0 0" data-draw="rel_tit" data-source="rel_kpi">Información por técnico</h2>
+<span data-draw="rel_vis" data-source="rel_kpi" style="display:none">—</span>
+<div id="rel_detalle" hidden>
+<h2 style="margin:var(--cds-gap-md) 0 0" data-draw="rel_tit" data-source="rel_kpi">—</h2>
 <div class="grid2" style="margin-top:var(--cds-gap-md)">
 <div class="card"><h2>A quién le entrega</h2><p class="muted">Destinatarios de las salidas de la persona elegida.</p><div class="chart" data-draw="ch_rel_sal" data-source="rel_sal"></div><div data-draw="tbl_rel_sal" data-source="rel_sal"></div></div>
 <div class="card"><h2>De quién recibe</h2><p class="muted">Origen de las entradas de la persona elegida.</p><div class="chart" data-draw="ch_rel_ent" data-source="rel_ent"></div><div data-draw="tbl_rel_ent" data-source="rel_ent"></div></div>
 </div>
 <div class="card" style="margin-top:var(--cds-gap-md)"><h2>Movimientos por mes</h2><p class="muted">Salidas y entradas de la persona elegida en cada mes, con cuántas salidas llegan a otra persona ligada y cuántos traspasos son urgentes o de relleno.</p><div data-draw="tbl_rel_mes" data-source="rel_mes"></div></div>
 </div>
-<div data-draw="rel_general" data-source="rel_kpi">
+<div id="rel_general">
 <div class="grid2" style="margin-top:var(--cds-gap-md)">
 <div class="card"><h2>Qué tan repartidas están las salidas</h2><p class="muted">Con todos los técnicos filtrados, cada persona se coloca según el porcentaje de sus salidas que va a su destinatario principal. Un porcentaje alto indica que entrega casi todo a una sola persona; uno bajo, que reparte entre varias.</p><div class="chart" data-draw="ch_rel_conc" data-source="rel_origen"></div></div>
 <div class="card"><h2>Pares con más traspasos</h2><p class="muted">Origen y destino con persona ligada en los dos extremos. Con una persona elegida, solo los pares en que participa. Haz clic en una fila para ver a esa persona de origen.</p><div data-draw="tbl_rel_pares" data-source="rel_pares"></div></div>
@@ -850,8 +851,7 @@ function relSide(rf, pe, side) {
 dash.calc('rel_sal', {title:'A quién le entrega la persona elegida', description:'Destinatarios de las salidas de la persona elegida.', inputs:['rel_f', 'personas'], fn:(rf, pe) => relSide(rf, pe, 'o')});
 dash.calc('rel_ent', {title:'De quién recibe la persona elegida', description:'Orígenes de las entradas de la persona elegida.', inputs:['rel_f', 'personas'], fn:(rf, pe) => relSide(rf, pe, 'd')});
 function relMode() { const k = okRows('rel_kpi'); return k && k.length ? k[0] : null; }
-function relBox(id, general) { dash.draw(id, (el) => { const p = norm(dash.params()); el.hidden = general ? !!p.persona : !p.persona; }); }
-relBox('rel_detalle_box', false);
+dash.draw('rel_vis', (el) => { const d = document.getElementById('rel_detalle'); if (d) d.hidden = !norm(dash.params()).persona; });
 dash.draw('rk_l1', (el) => { const k = relMode(); el.textContent = k && k.sel ? 'Salidas de la persona elegida' : 'Salidas de personas ligadas'; });
 dash.draw('rk_l4', (el) => { const k = relMode(); el.textContent = k && k.sel ? 'Destinatarios distintos' : 'Destinatarios distintos por persona'; });
 dash.draw('rk_1', (el) => { const k = relMode(); el.classList.remove('dash-skeleton'); el.textContent = k ? fm(k.sal) : '—'; });
