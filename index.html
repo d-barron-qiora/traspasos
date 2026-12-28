@@ -97,10 +97,11 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 .tv details{margin-top:24px}
 .tv details summary{cursor:pointer;color:var(--q-muted);font-weight:500}
 @media print{.tv .tabs,.tv .filters{display:none}.tv section[hidden]{display:block!important}.tv section{break-before:page}.tv .twrap{max-height:none;overflow:visible}}
-.tv .cq-btn{position:fixed;right:20px;bottom:20px;z-index:50;font-family:'Gordita',sans-serif;font-weight:900;font-size:14px;background:var(--q-green);color:#fff;border:0;border-radius:999px;padding:12px 20px;min-height:44px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
-.tv .cq-btn{transition:transform .25s ease,opacity .25s ease}.tv .cq-btn.cq-away{transform:translateY(90px);opacity:0;pointer-events:none}
+[data-pane]>.card,[data-pane]>.note,[data-pane]>.grid2,[data-pane]>details{margin-bottom:24px}[data-pane]>div:not(.kpis){margin-bottom:24px}#trayectos .kpis{margin-top:8px;margin-bottom:24px}
+.tv .cq{position:relative;margin-left:auto}
+.tv .cq-btn{font-family:'Gordita',sans-serif;font-weight:900;font-size:13px;background:var(--q-green);color:#fff;border:0;border-radius:10px;padding:8px 16px;min-height:40px;cursor:pointer}
 .tv .cq-btn:focus-visible{outline:3px solid var(--q-ink);outline-offset:2px}
-.tv .cq-box{position:fixed;right:20px;bottom:76px;z-index:50;width:min(420px,calc(100vw - 24px));height:min(560px,calc(100vh - 100px));background:#fff;border:2px solid var(--q-line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+.tv .cq-box{position:absolute;right:0;top:calc(100% + 8px);z-index:50;width:min(420px,calc(100vw - 32px));height:520px;background:#fff;border:2px solid var(--q-line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
 .tv .cq-box[hidden]{display:none}
 .tv .cq-head{background:var(--q-green);color:#fff;padding:10px 14px;font-weight:900;display:flex;justify-content:space-between;align-items:center}
 .tv .cq-head button{background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1;min-width:32px;min-height:32px}
@@ -137,6 +138,7 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <label>Persona (buscar)<span data-draw="f_persona" data-source="personas"></span></label>
 <label>Casos especiales<select class="dash-select" id="f_casos" aria-label="Casos especiales"><option value="si">Incluir supervisores y bajas probables</option><option value="no">Solo técnicos</option></select></label>
 <button class="btn" id="f_reset" type="button">Limpiar filtros</button>
+<div class="cq" data-draw="consulta">—</div>
 </div>
 
 <nav class="tabs" aria-label="Secciones">
@@ -323,7 +325,6 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <p>Un traspaso vincula al técnico por el almacén de origen (salida) y al receptor por el almacén de destino (entrada), con centro más almacén como clave. NECESIDAD es urgente, del mismo día; RELLENAR no es urgente. Las cantidades negativas se toman en valor absoluto.</p>
 <p>La relación entre traspasos y productividad es una correlación, no una causa. Frecuente no significa irregular. El HC es de diciembre y es la referencia para detectar bajas.</p></details>
 </section>
-<div class="cq" data-draw="consulta">—</div>
 </div>
 
 <script>
@@ -1177,10 +1178,6 @@ window.addEventListener('afterprint', () => { const on = tabs.find(b => b.classL
       form.onsubmit = (e) => { e.preventDefault(); const v = inp.value; inp.value = ''; ask(v); };
       btn.onclick = () => { box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { SRC.forEach(id => dash.data(id)); if (!log.children.length) say('cq-a', [P('Hola, puedo responder con los datos de este tablero (enero a noviembre 2026, sin filtros). Prueba con una de estas preguntas o escribe la tuya:'), CH(SUG.map(s => ({l: s, q: s})))]); inp.focus(); } };
       x.onclick = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
-      let last = window.scrollY || 0;
-      window.addEventListener('scroll', () => { const y = window.scrollY || document.documentElement.scrollTop || 0; if (!box.hidden) { btn.classList.remove('cq-away'); last = y; return; }
-        if (y > last + 6 && y > 80) btn.classList.add('cq-away'); else if (y < last - 6 || y <= 80) btn.classList.remove('cq-away'); last = y; }, {passive: true});
-      btn.addEventListener('focus', () => btn.classList.remove('cq-away'));
       return {};
     },
     update() {}
