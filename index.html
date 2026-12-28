@@ -19,7 +19,7 @@ function runAll(){ Object.keys(drawers).forEach(run); }
 window.dash={
   calc(id,o){ calcs[id]=o; },
   data:getData,
-  draw(id,fn){ if(fn){ drawers[id]=fn; if(window.__started) run(id); } else run(id); },
+  draw(id,fn){ if(fn){ if(typeof fn==='object'){ const o=fn, st=new WeakMap(); fn=(el)=>{ if(!st.has(el)){ el.replaceChildren(); st.set(el,o.mount(el)||{}); } if(o.update) o.update(el,st.get(el)); }; } drawers[id]=fn; if(window.__started) run(id); } else run(id); },
   params(){ return Object.assign({},P); },
   setParams(o){ for(const k in o){ if(o[k]==null||o[k]==='') delete P[k]; else P[k]=o[k]; } cache={}; runAll(); },
   resetParams(){ P={}; cache={}; runAll(); },
@@ -97,6 +97,26 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 .tv details{margin-top:24px}
 .tv details summary{cursor:pointer;color:var(--q-muted);font-weight:500}
 @media print{.tv .tabs,.tv .filters{display:none}.tv section[hidden]{display:block!important}.tv section{break-before:page}.tv .twrap{max-height:none;overflow:visible}}
+.tv .cq-btn{position:fixed;right:20px;bottom:20px;z-index:50;font-family:'Gordita',sans-serif;font-weight:900;font-size:14px;background:var(--q-green);color:#fff;border:0;border-radius:999px;padding:12px 20px;min-height:44px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.tv .cq-btn:focus-visible{outline:3px solid var(--q-ink);outline-offset:2px}
+.tv .cq-box{position:fixed;right:20px;bottom:76px;z-index:50;width:min(420px,calc(100vw - 24px));height:min(560px,calc(100vh - 100px));background:#fff;border:2px solid var(--q-line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
+.tv .cq-box[hidden]{display:none}
+.tv .cq-head{background:var(--q-green);color:#fff;padding:10px 14px;font-weight:900;display:flex;justify-content:space-between;align-items:center}
+.tv .cq-head button{background:transparent;border:0;color:#fff;font-size:20px;cursor:pointer;line-height:1;min-width:32px;min-height:32px}
+.tv .cq-log{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:10px;font-size:13px;line-height:1.5}
+.tv .cq-q{align-self:flex-end;background:var(--q-green);color:#fff;border-radius:12px 12px 2px 12px;padding:6px 12px;max-width:85%}
+.tv .cq-a{align-self:flex-start;background:#F3F4F1;border-radius:12px 12px 12px 2px;padding:8px 12px;max-width:95%}
+.tv .cq-a p{margin:0 0 6px;font-size:13px}
+.tv .cq-kv{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;margin:4px 0 6px}
+.tv .cq-kv span:nth-child(odd){color:var(--q-muted)}
+.tv .cq-kv span:nth-child(even){font-weight:900;text-align:right}
+.tv .cq-chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.tv .cq-chips button{font-family:'Gordita',sans-serif;font-size:12px;background:#fff;border:1.5px solid var(--q-green);color:var(--q-green);border-radius:999px;padding:4px 10px;cursor:pointer;min-height:30px}
+.tv .cq-form{display:flex;gap:6px;padding:10px;border-top:2px solid var(--q-line)}
+.tv .cq-form input{flex:1;font-family:'Gordita',sans-serif;font-size:13px;border:2px solid var(--q-line);border-radius:10px;padding:8px 10px;min-height:40px}
+.tv .cq-form input:focus{outline:none;border-color:var(--q-green)}
+.tv .cq-form button{font-family:'Gordita',sans-serif;font-weight:900;font-size:13px;background:var(--q-green);color:#fff;border:0;border-radius:10px;padding:0 14px;min-height:40px;cursor:pointer}
+@media print{.tv .cq-btn,.tv .cq-box{display:none}}
 </style>
 <div class="tv">
 <header>
@@ -302,6 +322,7 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 <p>Un traspaso vincula al técnico por el almacén de origen (salida) y al receptor por el almacén de destino (entrada), con centro más almacén como clave. NECESIDAD es urgente, del mismo día; RELLENAR no es urgente. Las cantidades negativas se toman en valor absoluto.</p>
 <p>La relación entre traspasos y productividad es una correlación, no una causa. Frecuente no significa irregular. El HC es de diciembre y es la referencia para detectar bajas.</p></details>
 </section>
+<div class="cq" data-draw="consulta">—</div>
 </div>
 
 <script>
@@ -1015,6 +1036,151 @@ tabs.forEach(b => { b.onclick = () => show(b.dataset.tab); });
 if (location.hash && location.hash.length > 1) show(location.hash.slice(1));
 window.addEventListener('beforeprint', () => { panes.forEach(p => { p.hidden = false; p.querySelectorAll('[data-draw]').forEach(e => dash.draw(e.dataset.draw)); }); });
 window.addEventListener('afterprint', () => { const on = tabs.find(b => b.classList.contains('on')); show(on ? on.dataset.tab : 'general'); });
+
+/* ---------- consulta del tablero ---------- */
+(function () {
+  const SRC = ['personas', 'tecnicos_mes', 'almacenes', 'supervisores', 'hallazgos', 'traspasos_mes', 'traspasos_gps_casos', 'traspasos_gps_resumen'];
+  const STOP = new Set('de la del los las el en y a que cual cuales cuanto cuantos cuanta cuantas es son hay por para con sin un una al se me mi su sus como quien quienes dame dime muestra mostrar informacion info sobre acerca tiene tienen hizo hacen mas menos total totales mes meses del traspaso traspasos tablero'.split(' '));
+  const nz = s => String(s == null ? '' : s).toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const words = s => nz(s).replace(/[^a-z0-9|\s-]/g, ' ').split(/\s+/).filter(Boolean);
+  const has = (q, re) => re.test(q);
+  const rows = id => okRows(id) || [];
+  const money0 = d3.format('$,.0f'), money2c = d3.format('$,.2f');
+  const SUG = ['¿Cuántos km extra por traspasos de material?', '¿Cuánto costó el combustible de esos traslados?', '¿Cómo se calcula la productividad?', '¿Quiénes tienen más salidas?', '¿Cuántos traspasos hay por tipo?', '¿Qué hallazgos importantes hay?', '¿Quiénes son los supervisores?'];
+
+  function perPerson() {
+    const m = new Map();
+    for (const r of rows('tecnicos_mes')) { let a = m.get(r.pid); if (!a) { a = {pid: r.pid, ot: 0, asist: 0, sal: 0, ent: 0, dist: r.distrito, ant: r.ant, cuad: r.cuadrilla, mes: r.mes}; m.set(r.pid, a); }
+      a.ot += r.ot || 0; a.asist += r.asist || 0; a.sal += r.sal || 0; a.ent += r.ent || 0; if (r.mes >= a.mes) { a.mes = r.mes; a.dist = r.distrito; a.cuad = r.cuadrilla; a.ant = r.ant; } }
+    return m;
+  }
+  const P = (text) => ({t: 'p', text});
+  const KV = (rowsKV) => ({t: 'kv', rows: rowsKV});
+  const CH = (items) => ({t: 'chips', items});
+
+  function personAnswer(p) {
+    const a = perPerson().get(p.pid) || {};
+    const out = [P(p.nombre + ' · ' + (p.puesto || p.categoria) + ' · ' + p.centro)];
+    const kv = [['Clasificación', p.clasif + (p.situacion ? ' (' + p.situacion + ')' : '')]];
+    if (a.dist) kv.push(['Distrito (último mes)', a.dist]);
+    if (a.ant != null) kv.push(['Antigüedad', f1(a.ant) + ' años']);
+    if (a.asist) kv.push(['Órdenes / asistencias', fm(a.ot) + ' / ' + fm(a.asist)]);
+    if (a.asist) { const pr = a.ot / a.asist; kv.push(['Productividad', f2(pr) + ' · ' + cumple(pr)]); }
+    kv.push(['Salidas / entradas de material', fm(p.sal || 0) + ' / ' + fm(p.ent || 0)]);
+    if (a.asist) kv.push(['Movimientos por asistencia', f2(((p.sal || 0) + (p.ent || 0)) / a.asist)]);
+    if (p.alm) kv.push(['Almacén', p.alm]);
+    const la = lastAct(p); if (la) kv.push(['Última actividad', la]);
+    out.push(KV(kv));
+    const cs = rows('traspasos_gps_casos').filter(c => nz(c.n) === nz(p.nombre));
+    if (cs.length) { const dp = cs.filter(c => c.res === 'Desplazamiento probable por el traspaso'); const sum = k => d3.sum(dp, c => c[k] || 0);
+      out.push(P('En el análisis con GPS de noviembre: ' + cs.length + ' casos, ' + dp.length + ' con desplazamiento probable (' + f1(sum('km')) + ' km extra, ' + fm(sum('mt')) + ' min, ' + money0(sum('cg')) + ' de combustible medido).')); }
+    out.push(P('Es información para investigar, no una conclusión sobre su desempeño.'));
+    return out;
+  }
+  function almAnswer(al) {
+    return [P('Almacén ' + al.clave + (al.distrito ? ' · ' + al.distrito : '')), KV([['Persona ligada', al.persona || 'Sin persona ligada'], ['Categoría', al.categoria || '—'], ['Clasificación', al.clasif || '—'], ['Salidas / entradas', fm(al.salidas || 0) + ' / ' + fm(al.entradas || 0)], ['Destinos distintos', fm(al.destinos || 0)], ['Urgentes (necesidad)', fm(al.necesidad || 0)], ['Primer / último movimiento', (al.primer || '—') + ' / ' + (al.ultimo || '—')], ['Calidad del ligado', al.calidad || '—']])];
+  }
+  function gpsAnswer(q) {
+    const r = rows('traspasos_gps_resumen')[0]; if (!r) return [P('Todavía no cargan los datos de GPS; intenta de nuevo en unos segundos.')];
+    const out = [P('Traspasos de material con GPS, noviembre 2026, GDL (MG09 y MG31): ' + fm(r.tras) + ' traspasos; ' + fm(r.con_gps) + ' con GPS en al menos un lado.'),
+      KV([['Desplazamiento probable', fm(r.desp) + ' casos'], ['Visita en ruta de una orden', fm(r.ruta)], ['Sin visita detectada', fm(r.sin)], ['Km extra', f1(r.km) + ' (entrega ' + f1(r.ent_km) + ', recibe ' + f1(r.rec_km) + ')'], ['Tiempo total', fm(r.mt) + ' min (viaje ' + fm(r.mv) + ', espera ' + fm(r.esp) + ')'], ['Órdenes equivalentes', f1(r.oe) + ' (a ' + f1(r.min_orden) + ' min por orden)'], ['Combustible medido', money2c(r.cg) + ' en ' + f1(r.km_cg) + ' km'], ['Combustible estimado total', '≈ ' + money0(r.cg_est) + ' con ' + money2c(r.ck_prom) + ' por km']])];
+    out.push(P('Hay ' + fm(r.n_sin_ck) + ' casos (' + f1(r.km_sin_ck) + ' km) sin costo por km porque su unidad no tiene km de odómetro en el consumo. La cobertura del GPS es incompleta, sobre todo en MG09.'));
+    out.push(CH([{l: 'Ver la pestaña Traspasos y GPS', go: 'trayectos'}])); return out;
+  }
+  function glossAnswer(q) {
+    const toks = words(q).filter(w => w.length > 3 && !STOP.has(w)); if (!toks.length) return null;
+    let best = null, bs = 0;
+    document.querySelectorAll('#glosario .card').forEach(c => { const t = nz(c.textContent); const h = nz((c.querySelector('h2,h3') || {}).textContent); let s = 0; for (const w of toks) { if (h.includes(w)) s += 3; else if (t.includes(w)) s += 1; } if (s > bs) { bs = s; best = c; } });
+    if (!best || bs < 2) return null;
+    const title = (best.querySelector('h2,h3') || {}).textContent || '';
+    const body = Array.from(best.querySelectorAll('p')).map(p => p.textContent.trim()).filter(Boolean).join(' ');
+    return [P(title), P(body), CH([{l: 'Ir al glosario', go: 'glosario'}])];
+  }
+  function ranking(q) {
+    const per = perPerson(), ps = rows('personas'); const nm = new Map(ps.map(p => [p.pid, p]));
+    let key, label, f;
+    if (has(q, /productiv/)) { key = 'prod'; label = 'productividad (OT por asistencia, mínimo 20 asistencias, solo técnicos)'; f = p => { const a = per.get(p.pid); return a && a.asist >= 20 && p.categoria === 'Técnico' ? a.ot / a.asist : -1; }; }
+    else if (has(q, /entrada/)) { label = 'entradas de material'; f = p => p.ent || 0; }
+    else if (has(q, /salida/)) { label = 'salidas de material'; f = p => p.sal || 0; }
+    else if (has(q, /orden|ot\b/)) { label = 'órdenes (OT)'; f = p => p.ot || 0; }
+    else { label = 'movimientos (salidas + entradas)'; f = p => (p.sal || 0) + (p.ent || 0); }
+    const top = ps.map(p => ({p, v: f(p)})).filter(x => x.v >= 0).sort((a, b) => b.v - a.v).slice(0, 5);
+    return [P('Top 5 por ' + label + ', todo el periodo (enero a noviembre 2026):'), KV(top.map(x => [x.p.nombre + (x.p.categoria !== 'Técnico' ? ' (' + x.p.categoria + ')' : ''), has(q, /productiv/) ? f2(x.v) : fm(x.v)])), P('Un volumen alto no significa que algo esté mal; solo indica más carga.')];
+  }
+  function prodAnswer() {
+    const per = perPerson(), nm = new Map(rows('personas').map(p => [p.pid, p])); let n = 0, ok = 0, ot = 0, as = 0;
+    per.forEach((a, pid) => { const p = nm.get(pid); if (!p || p.categoria !== 'Técnico' || a.asist < 20) return; n++; ot += a.ot; as += a.asist; if (a.ot / a.asist >= META) ok++; });
+    return [P('Productividad = órdenes únicas (OT) ÷ asistencias. Asistencia = fecha de término distinta, por usuario instalador, con al menos una OT. Solo cuentan usuarios con prefijo MEGE, MEGR, MEGM (multidistrito) o MEGD. Meta: ' + META + '.'),
+      n ? KV([['Productividad global (técnicos)', f2(ot / as)], ['Técnicos con 20+ asistencias', fm(n)], ['Llegan a la meta de 3.5', fm(ok) + ' (' + pc(ok / n) + ')']]) : P(''),
+      P('La relación con los traspasos es una correlación, no una causa.')];
+  }
+  function trasAnswer(q) {
+    const r = rows('traspasos_mes'); if (!r.length) return [P('Aún cargan los datos de traspasos.')];
+    const by = k => d3.rollups(r, v => d3.sum(v, d => d.traspasos), d => d[k]).sort((a, b) => b[1] - a[1]);
+    const tot = d3.sum(r, d => d.traspasos);
+    const out = [P('Total de traspasos registrados (enero a noviembre 2026): ' + fm(tot) + ' (' + fm(d3.sum(r, d => d.piezas)) + ' piezas).')];
+    out.push(KV(by('tipo').map(([k, v]) => [k === 'NECESIDAD' ? 'Necesidad (urgente)' : k === 'RELLENAR' ? 'Relleno (no urgente)' : k, fm(v)])));
+    out.push(KV(by('centro').map(([k, v]) => ['Centro ' + k, fm(v)])));
+    const mes = d3.rollups(r, v => d3.sum(v, d => d.traspasos), d => d.mes).sort((a, b) => a[0] < b[0] ? -1 : 1);
+    if (has(q, /mes|por mes|mensual/)) out.push(KV(mes.map(([k, v]) => [k, fm(v)])));
+    return out;
+  }
+  function superAnswer() {
+    const s = rows('supervisores'); return [P('Supervisores de campo identificados (' + s.length + '):'), KV(s.map(x => [x.nombre, x.centro + ' · alta ' + x.alta_hc]))];
+  }
+  function hallAnswer(q) {
+    let h = rows('hallazgos'); const toks = words(q).filter(w => w.length > 4 && !STOP.has(w) && !/hallazg|importante|valida|revisar/.test(w));
+    if (toks.length) { const f = h.filter(x => toks.some(w => nz(x.hallazgo + ' ' + x.detalle).includes(w))); if (f.length) h = f; }
+    h = h.slice().sort((a, b) => (a.nivel === 'Alto' ? 0 : 1) - (b.nivel === 'Alto' ? 0 : 1)).slice(0, 4);
+    return [P('Hallazgos para validar (' + h.length + ' mostrados):')].concat(h.map(x => P('[' + x.nivel + '] ' + x.hallazgo + '. ' + x.detalle)), [CH([{l: 'Ver Hallazgos y método', go: 'hallazgos'}])]);
+  }
+  function findPeople(q) {
+    const toks = words(q).filter(w => w.length >= 3 && !STOP.has(w)); if (!toks.length) return {best: 0, list: []};
+    const sc = rows('personas').map(p => { const nt = new Set(words(p.nombre)); return {p, s: toks.filter(w => nt.has(w)).length}; });
+    const best = d3.max(sc, x => x.s) || 0; let list = best ? sc.filter(x => x.s === best).map(x => x.p) : [];
+    if (list.length > 1) { const nameSet = new Set(list.flatMap(p => words(p.nombre))); const mt = toks.filter(w => nameSet.has(w)); const pre = mt.join(' '); const st = list.filter(p => nz(p.nombre).startsWith(pre) || words(p.nombre).slice(0, mt.length).join(' ') === pre || words(p.nombre).slice(-mt.length).join(' ') === pre); if (st.length === 1) list = st; }
+    return {best, list};
+  }
+  function answer(raw) {
+    const q = nz(raw);
+    if (!rows('personas').length) return [P('Los datos aún están cargando. Intenta de nuevo en unos segundos.')];
+    const am = q.match(/mg\s*(\d{2})\s*[|\-\s]?\s*(\d{1,4})/);
+    if (am) { const key = 'MG' + am[1] + '|' + am[2].padStart(4, '0'); const al = rows('almacenes').find(x => x.clave === key); return al ? almAnswer(al) : [P('No encuentro el almacén ' + key + ' en la base de traspasos.')]; }
+    const pe = findPeople(raw);
+    if (pe.best >= 2) { if (pe.list.length === 1) return personAnswer(pe.list[0]); return [P('Hay varias personas que coinciden. ¿A cuál te refieres?'), CH(pe.list.slice(0, 8).map(p => ({l: p.nombre, q: p.nombre})))]; }
+    if (has(q, /km|kilomet|gps|combustible|gasolina|desplaz|trayecto|costo|cuesta|costo/) && !has(q, /producti/)) return gpsAnswer(q);
+    if (has(q, /quien|quienes|top|mayor|mas /) && has(q, /salida|entrada|movimiento|traspaso|orden|\bot\b|producti/)) return ranking(q);
+    if (has(q, /supervisor/)) return superAnswer();
+    if (has(q, /hallazgo|validar|irregular|pendiente/)) return hallAnswer(q);
+    if (has(q, /que es|que son|significa|como se calcula|como se obtiene|define|glosario|necesidad|relleno|antiguedad|movimientos por/)) { const g = glossAnswer(raw); if (g) return g; }
+    if (has(q, /producti|meta|asistencia/)) return prodAnswer();
+    if (has(q, /cuantos traspasos|total de traspasos|tipo|necesidad|relleno|por mes|mensual|traspasos/)) return trasAnswer(q);
+    if (pe.best === 1 && pe.list.length <= 10) return [P('¿Te refieres a alguna de estas personas?'), CH(pe.list.slice(0, 8).map(p => ({l: p.nombre, q: p.nombre})))];
+    const g = glossAnswer(raw); if (g) return g;
+    return [P('No encontré eso en los datos del tablero. Puedes preguntarme por una persona (nombre completo), un almacén (por ejemplo MG09|0385), productividad, traspasos, km y costo de combustible, supervisores, hallazgos o el significado de un término.'), CH(SUG.slice(0, 4).map(s => ({l: s, q: s})))];
+  }
+
+  dash.draw('consulta', {
+    mount(el) {
+      const btn = document.createElement('button'); btn.type = 'button'; btn.className = 'cq-btn'; btn.textContent = '💬 Consultar'; btn.setAttribute('aria-expanded', 'false');
+      const box = document.createElement('div'); box.className = 'cq-box'; box.hidden = true; box.setAttribute('role', 'dialog'); box.setAttribute('aria-label', 'Consulta del tablero');
+      const head = document.createElement('div'); head.className = 'cq-head'; const ht = document.createElement('span'); ht.textContent = 'Consulta del tablero'; const x = document.createElement('button'); x.type = 'button'; x.textContent = '×'; x.setAttribute('aria-label', 'Cerrar'); head.append(ht, x);
+      const log = document.createElement('div'); log.className = 'cq-log'; log.setAttribute('aria-live', 'polite');
+      const form = document.createElement('form'); form.className = 'cq-form'; const inp = document.createElement('input'); inp.type = 'text'; inp.placeholder = 'Escribe tu pregunta…'; inp.setAttribute('aria-label', 'Pregunta'); const go = document.createElement('button'); go.type = 'submit'; go.textContent = 'Enviar'; form.append(inp, go);
+      box.append(head, log, form); el.replaceChildren(btn, box);
+      const render = (blocks, host) => { for (const b of blocks) { if (b.t === 'p') { if (!b.text) continue; const p = document.createElement('p'); p.textContent = b.text; host.append(p); }
+        else if (b.t === 'kv') { const d = document.createElement('div'); d.className = 'cq-kv'; for (const [k, v] of b.rows) { const s1 = document.createElement('span'); s1.textContent = k; const s2 = document.createElement('span'); s2.textContent = v; d.append(s1, s2); } host.append(d); }
+        else if (b.t === 'chips') { const d = document.createElement('div'); d.className = 'cq-chips'; for (const it of b.items) { const c = document.createElement('button'); c.type = 'button'; c.textContent = it.l; c.onclick = () => { if (it.go) { const t = document.querySelector('[data-tab="' + it.go + '"]'); if (t) t.click(); box.hidden = true; btn.setAttribute('aria-expanded', 'false'); } else ask(it.q); }; d.append(c); } host.append(d); } } };
+      const say = (cls, blocks) => { const d = document.createElement('div'); d.className = cls; render(blocks, d); log.append(d); log.scrollTop = log.scrollHeight; };
+      const ask = (text) => { text = (text || '').trim(); if (!text) return; say('cq-q', [P(text)]); let res; try { res = answer(text); } catch (e) { res = [P('No pude armar la respuesta. Prueba con otra pregunta.')]; } say('cq-a', res); };
+      form.onsubmit = (e) => { e.preventDefault(); const v = inp.value; inp.value = ''; ask(v); };
+      btn.onclick = () => { box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { SRC.forEach(id => dash.data(id)); if (!log.children.length) say('cq-a', [P('Hola, puedo responder con los datos de este tablero (enero a noviembre 2026, sin filtros). Prueba con una de estas preguntas o escribe la tuya:'), CH(SUG.map(s => ({l: s, q: s})))]); inp.focus(); } };
+      x.onclick = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
+      return {};
+    },
+    update() {}
+  });
+})();
 </script>
 
 <script>dash.__start();</script>
