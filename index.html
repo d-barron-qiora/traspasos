@@ -98,6 +98,7 @@ font-family:'Gordita',system-ui,sans-serif;font-weight:400;line-height:1.65;colo
 .tv details summary{cursor:pointer;color:var(--q-muted);font-weight:500}
 @media print{.tv .tabs,.tv .filters{display:none}.tv section[hidden]{display:block!important}.tv section{break-before:page}.tv .twrap{max-height:none;overflow:visible}}
 .tv .cq-btn{position:fixed;right:20px;bottom:20px;z-index:50;font-family:'Gordita',sans-serif;font-weight:900;font-size:14px;background:var(--q-green);color:#fff;border:0;border-radius:999px;padding:12px 20px;min-height:44px;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.25)}
+.tv .cq-btn{transition:transform .25s ease,opacity .25s ease}.tv .cq-btn.cq-away{transform:translateY(90px);opacity:0;pointer-events:none}
 .tv .cq-btn:focus-visible{outline:3px solid var(--q-ink);outline-offset:2px}
 .tv .cq-box{position:fixed;right:20px;bottom:76px;z-index:50;width:min(420px,calc(100vw - 24px));height:min(560px,calc(100vh - 100px));background:#fff;border:2px solid var(--q-line);border-radius:14px;box-shadow:0 8px 28px rgba(0,0,0,.28);display:flex;flex-direction:column;overflow:hidden}
 .tv .cq-box[hidden]{display:none}
@@ -1176,6 +1177,10 @@ window.addEventListener('afterprint', () => { const on = tabs.find(b => b.classL
       form.onsubmit = (e) => { e.preventDefault(); const v = inp.value; inp.value = ''; ask(v); };
       btn.onclick = () => { box.hidden = !box.hidden; btn.setAttribute('aria-expanded', String(!box.hidden)); if (!box.hidden) { SRC.forEach(id => dash.data(id)); if (!log.children.length) say('cq-a', [P('Hola, puedo responder con los datos de este tablero (enero a noviembre 2026, sin filtros). Prueba con una de estas preguntas o escribe la tuya:'), CH(SUG.map(s => ({l: s, q: s})))]); inp.focus(); } };
       x.onclick = () => { box.hidden = true; btn.setAttribute('aria-expanded', 'false'); btn.focus(); };
+      let last = window.scrollY || 0;
+      window.addEventListener('scroll', () => { const y = window.scrollY || document.documentElement.scrollTop || 0; if (!box.hidden) { btn.classList.remove('cq-away'); last = y; return; }
+        if (y > last + 6 && y > 80) btn.classList.add('cq-away'); else if (y < last - 6 || y <= 80) btn.classList.remove('cq-away'); last = y; }, {passive: true});
+      btn.addEventListener('focus', () => btn.classList.remove('cq-away'));
       return {};
     },
     update() {}
